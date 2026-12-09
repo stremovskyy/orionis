@@ -5,20 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Service-to-service OAuth 2.0 for Go: signed JWTs, local JWKS verification, token caching, and GIN middleware. Learn, integrate, and deploy Orionis."
+      content="Orionis is an OAuth 2.0 authorization server and Go toolkit for service-to-service client credentials, signed JWTs, JWKS verification, and Gin middleware."
     />
     <meta name="color-scheme" content="light dark" />
-    <meta
-      property="og:title"
-      content="Orionis — Service identity, made simple"
-    />
+    <meta property="og:title" content="Orionis — OAuth 2.0 Client Credentials for Go and Gin" />
     <meta
       property="og:description"
-      content="Service-to-service OAuth 2.0 for Go: signed JWTs, local JWKS verification, token caching, and GIN middleware. Learn, integrate, and deploy Orionis."
+      content="Orionis is an OAuth 2.0 authorization server and Go toolkit for service-to-service client credentials, signed JWTs, JWKS verification, and Gin middleware."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://stremovskyy.github.io/orionis/" />
-    <title>Orionis — Service identity, made simple</title>
+    <title>Orionis — OAuth 2.0 Client Credentials for Go and Gin</title>
     <link rel="canonical" href="https://stremovskyy.github.io/orionis/" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <script src="site.js?v=20261023"></script>
@@ -28,7 +25,7 @@
     <a class="skip-link" href="#content">Skip to content</a>
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="index.html" aria-label="Orionis home"
+        <a class="brand" href="./" aria-label="Orionis home"
           ><svg
             class="brand-mark"
             viewBox="0 0 28 34"
@@ -50,7 +47,7 @@
           >Orionis</a
         >
         <nav aria-label="Primary navigation">
-          <a href="index.html" aria-current="page">Overview</a
+          <a href="./" aria-current="page">Overview</a
           ><a href="api.html">API</a><a href="deploy.html">Deploy</a
           ><a href="security.html">Security</a
           ><a href="https://github.com/stremovskyy/orionis"
@@ -79,12 +76,13 @@
               <span class="dot"></span>Service-to-service identity for Go
             </p>
             <h1 id="home-title">
-              Service identity.<br /><em>Made simple.</em>
+              Orionis<br /><em>OAuth 2.0 for Go and Gin</em>
             </h1>
             <p class="lede">
-              Give every service a clear identity. Issue signed access tokens,
-              grant precise permissions, and verify requests locally with a
-              compact Go toolkit.
+              Authenticate service-to-service requests with OAuth 2.0 client
+              credentials. Issue signed JWT access tokens with the Orionis
+              authorization server and verify them locally with JWKS and Gin
+              middleware.
             </p>
             <div class="actions">
               <a class="button primary" href="#quick-start"
@@ -98,7 +96,9 @@
                 class="release"
                 href="https://github.com/stremovskyy/orionis/releases/tag/v0.7.1"
                 >v0.7.1</a
-              ><span>OAuth 2.0</span><span>Ed25519 by default</span>
+              ><a href="https://pkg.go.dev/github.com/stremovskyy/orionis"
+                >Go package reference</a
+              ><span>Ed25519 by default</span>
             </div>
           </div>
           <figure class="hero-figure" aria-labelledby="architecture-caption">
@@ -443,7 +443,7 @@ git checkout v0.7.1</code></pre>
     </main>
     <footer class="site-footer container">
       <div>
-        <a class="brand" href="index.html"
+        <a class="brand" href="./"
           ><svg
             class="brand-mark"
             viewBox="0 0 28 34"

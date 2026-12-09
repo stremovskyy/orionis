@@ -1,5 +1,9 @@
 # Orionis
 
+**Orionis** is an OAuth 2.0 authorization server and Go toolkit for service-to-service authentication with client credentials. It issues signed JWT access tokens, provides local verification with JWKS, caches client tokens, and includes Gin middleware for protecting APIs.
+
+[Orionis documentation](https://stremovskyy.github.io/orionis/) · [Go package reference](https://pkg.go.dev/github.com/stremovskyy/orionis)
+
 [![CI](https://github.com/stremovskyy/orionis/actions/workflows/ci.yml/badge.svg)](https://github.com/stremovskyy/orionis/actions/workflows/ci.yml)
 [![Docker Publish](https://github.com/stremovskyy/orionis/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/stremovskyy/orionis/actions/workflows/docker-publish.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/stremovskyy/orionis?sort=semver)](https://github.com/stremovskyy/orionis/releases)
@@ -13,8 +17,6 @@
 [![Wiki](https://img.shields.io/badge/wiki-Orionis-57636f)](https://github.com/stremovskyy/orionis/wiki)
 [![License](https://img.shields.io/github/license/stremovskyy/orionis)](LICENSE)
 
-**Orionis** is a compact Go toolkit and GIN authorization server for service-to-service OAuth 2.0 `client_credentials`, signed JWT access tokens, JWKS validation, token caching, and drop-in GIN middleware.
-
 The API is **chain-first**:
 
 ```go
@@ -27,20 +29,13 @@ guard, err := ginorion.New().
 
 The name comes from the Orion constellation: every service is a star, the authorization server is the gravity point, and JWKS is the star map. Slightly dramatic, but better than `jwt-utils-final-final`.
 
-## Repository path
+## Install the Go module
 
 ```bash
-mkdir -p ~/go/src/github.com/stremovskyy
-cd ~/go/src/github.com/stremovskyy
-# put this repo here:
-# ~/go/src/github.com/stremovskyy/orionis
+go get github.com/stremovskyy/orionis@latest
 ```
 
-Module:
-
-```go
-module github.com/stremovskyy/orionis
-```
+Use [`client`](https://pkg.go.dev/github.com/stremovskyy/orionis/client) to obtain and cache tokens, or [`ginorion`](https://pkg.go.dev/github.com/stremovskyy/orionis/ginorion) to validate requests in a Gin API.
 
 ## What is inside
 
@@ -74,10 +69,12 @@ orionis/
 
 ## Run locally
 
-Terminal 1: authorization server.
+Run the following commands from the root of the cloned repository. In the first
+terminal, clone it and start the authorization server.
 
 ```bash
-cd ~/go/src/github.com/stremovskyy/orionis
+git clone https://github.com/stremovskyy/orionis.git
+cd orionis
 go run ./cmd/orionis-auth
 ```
 
@@ -102,14 +99,12 @@ extension; YAML must contain exactly one document.
 Terminal 2: protected billing service.
 
 ```bash
-cd ~/go/src/github.com/stremovskyy/orionis
 go run ./examples/gin-billing-service
 ```
 
 Terminal 3: orders service client.
 
 ```bash
-cd ~/go/src/github.com/stremovskyy/orionis
 go run ./examples/gin-orders-client
 ```
 
@@ -126,14 +121,12 @@ The Java and PHP examples use the same local auth and billing services. They fir
 Run the Java client:
 
 ```bash
-cd ~/go/src/github.com/stremovskyy/orionis
 make run-java-client
 ```
 
 Run the PHP client when PHP is installed locally:
 
 ```bash
-cd ~/go/src/github.com/stremovskyy/orionis
 make run-php-client
 ```
 
