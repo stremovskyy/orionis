@@ -165,13 +165,13 @@ ORIONIS_SCOPE          default: billing.invoice.create
 Pull the published auth server image from Docker Hub:
 
 ```bash
-docker pull stremovskyy/orionis:0.7.0
+docker pull stremovskyy/orionis:0.7.1
 ```
 
 Or pull the GitHub Packages mirror from GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/stremovskyy/orionis:0.7.0
+docker pull ghcr.io/stremovskyy/orionis:0.7.1
 ```
 
 Run Orionis from the published image:
@@ -186,7 +186,7 @@ docker run --rm -d \
   -p 8080:8080 \
   -v "$PWD/config:/app/config:ro" \
   -v orionis-var:/app/var \
-  stremovskyy/orionis:0.7.0
+  stremovskyy/orionis:0.7.1
 ```
 
 Or use the release Compose file:
@@ -204,10 +204,10 @@ curl -fsS http://localhost:8080/readyz
 Pin a released image in deployed environments:
 
 ```bash
-ORIONIS_IMAGE_TAG=0.7.0 docker compose -f docker-compose.release.yml up -d
+ORIONIS_IMAGE_TAG=0.7.1 docker compose -f docker-compose.release.yml up -d
 ```
 
-The v0.7.0 image selects `/app/config/orionis.yaml` (or `.yml`) before the
+Starting with v0.7.0, the image selects `/app/config/orionis.yaml` (or `.yml`) before the
 legacy `/app/config/orionis.json`; no command override is needed for an
 existing JSON-only installation.
 Mount the config read-only, replace demo secrets before sharing an environment, and prefer
@@ -218,20 +218,20 @@ injected secret environment variables instead.
 The GitHub Container Registry image uses the same tags as Docker Hub:
 
 ```bash
-docker pull ghcr.io/stremovskyy/orionis:0.7.0
+docker pull ghcr.io/stremovskyy/orionis:0.7.1
 
 docker run --rm -d \
   --name orionis-auth \
   -p 8080:8080 \
   -v "$PWD/config:/app/config:ro" \
   -v orionis-var:/app/var \
-  ghcr.io/stremovskyy/orionis:0.7.0
+  ghcr.io/stremovskyy/orionis:0.7.1
 ```
 
 ## Deploy on AWS ECS Fargate
 
 Use the templates in [`deploy/aws/ecs`](deploy/aws/ecs) to run the published image on ECS Fargate.
-The task definition uses `stremovskyy/orionis:0.7.0`, CloudWatch logs, health/readiness
+The task definition uses `stremovskyy/orionis:0.7.1`, CloudWatch logs, health/readiness
 endpoints, and Confucius v1.4.1 to load configuration from AWS AppConfig at startup.
 Signing-key PEMs remain in AWS Secrets Manager and are injected through
 `ORIONIS_SIGNING_KEY_PEM` (and optionally `ORIONIS_SIGNING_KEY_PEM_OLD`).
@@ -362,6 +362,8 @@ res, err := hc.Do(req) // Authorization: Bearer <token> is added automatically
 ```
 
 The provider caches tokens by `audience + scopes`, refreshes before expiration, and shares one token acquisition between concurrent goroutines.
+Choose a trusted URL for the initial request. Authenticated redirects stay on
+the same scheme, host, and port, for both the resource request and token request.
 
 ## 2. Calling service: reuse one provider for several targets
 
@@ -425,7 +427,12 @@ func Router() (*gin.Engine, error) {
 
 - `Build()` creates the remote JWKS provider, but it does not fetch keys yet
 - The first protected request that needs a signing key calls the JWKS endpoint
-- A request with an expired JWKS cache, or a token whose `kid` is not in the current cache, also triggers a JWKS HTTP GET
+- An expired cache triggers a JWKS HTTP GET. While cached keys are fresh, a
+  missing `kid` can trigger at most one miss-driven fetch every five seconds
+  per provider. Share the provider between routes using the same issuer.
+- After a failed fetch, automatic refresh retries back off from one second
+  up to 30 seconds. An explicit `Refresh(ctx)` can refresh immediately during
+  a planned rotation.
 - When the cached key is fresh, JWT validation is entirely in memory. The resource service does not call the authorization server on every request.
 - Validation checks the token signature, issuer, audience, time claims, allowed signing algorithm, `token_use`, and route-required scopes
 - The default remote JWKS refresh interval is `10m`, if refresh fails, an already cached key may be used for up to `1h` while it is still within the stale window

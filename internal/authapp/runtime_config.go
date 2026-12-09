@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strings"
 	"time"
@@ -51,6 +52,7 @@ type resolvedConfig struct {
 	basePath       string
 	tokenLimit     effectiveRateLimit
 	readyzLimit    effectiveRateLimit
+	trustedProxies []netip.Prefix
 	auditEnabled   bool
 }
 
@@ -109,6 +111,11 @@ func compileConfig(cfg Config) (resolvedConfig, error) {
 		return resolvedConfig{}, fmt.Errorf("rate_limits.readyz: %w", err)
 	}
 
+	trustedProxies, err := parseTrustedProxies(cfg.TrustedProxyCIDRs)
+	if err != nil {
+		return resolvedConfig{}, err
+	}
+
 	cfg.BasePath = basePath
 
 	if cfg.Issuer == "" {
@@ -139,6 +146,7 @@ func compileConfig(cfg Config) (resolvedConfig, error) {
 		basePath:       basePath,
 		tokenLimit:     tokenLimit,
 		readyzLimit:    readyzLimit,
+		trustedProxies: trustedProxies,
 		auditEnabled:   boolDefault(cfg.AuditLogs.Enabled, true),
 	}, nil
 }

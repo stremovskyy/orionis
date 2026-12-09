@@ -1,0 +1,42 @@
+# Rule for the Rules property of a regional AWS::WAFv2::WebACL.
+# Set Priority, the Host match and the token path for the target listener.
+Name: OrionisTokenPerIP
+Priority: 10
+Action:
+  Count: {}
+Statement:
+  RateBasedStatement:
+    AggregateKeyType: IP
+    EvaluationWindowSec: 60
+    Limit: 120
+    ScopeDownStatement:
+      AndStatement:
+        Statements:
+          - RegexMatchStatement:
+              FieldToMatch:
+                SingleHeader:
+                  Name: host
+              RegexString: '^auth[.]example[.]internal(:443)?$'
+              TextTransformations:
+                - Priority: 0
+                  Type: LOWERCASE
+          - ByteMatchStatement:
+              FieldToMatch:
+                Method: {}
+              PositionalConstraint: EXACTLY
+              SearchString: POST
+              TextTransformations:
+                - Priority: 0
+                  Type: NONE
+          - ByteMatchStatement:
+              FieldToMatch:
+                UriPath: {}
+              PositionalConstraint: EXACTLY
+              SearchString: /auth/oauth/token
+              TextTransformations:
+                - Priority: 0
+                  Type: NONE
+VisibilityConfig:
+  CloudWatchMetricsEnabled: true
+  MetricName: OrionisTokenPerIP
+  SampledRequestsEnabled: false

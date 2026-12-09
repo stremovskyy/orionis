@@ -63,7 +63,10 @@ func (p *Provider) requestToken(
 		return cachedToken{}, err
 	}
 
-	res, err := p.httpClient.Do(req)
+	httpClient := *p.httpClient
+	httpClient.CheckRedirect = sameOriginRedirect(p.httpClient.CheckRedirect)
+
+	res, err := httpClient.Do(req)
 	if err != nil {
 		return cachedToken{}, fmt.Errorf("%w: %w", ErrTokenRequestFailed, err)
 	}
@@ -90,6 +93,28 @@ func (p *Provider) requestToken(
 		response:  response,
 		expiresAt: time.Now().Add(time.Duration(response.ExpiresIn) * time.Second),
 	}, nil
+}
+
+func sameOriginRedirect(check func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if !sameOrigin(via[0].URL, req.URL) {
+			return errRedirectOrigin
+		}
+
+		if check != nil {
+			if err := check(req, via); err != nil {
+				return err
+			}
+		} else if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+
+		if !sameOrigin(via[0].URL, req.URL) {
+			return errRedirectOrigin
+		}
+
+		return nil
+	}
 }
 
 func tokenResponseError(res *http.Response) error {

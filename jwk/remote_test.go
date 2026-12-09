@@ -119,6 +119,18 @@ func TestRemoteProviderFetchTriggersAndAlgorithmPolicy(t *testing.T) {
 	current = Set{Keys: []Key{first, second}}
 	mu.Unlock()
 
+	if _, err := provider.Key(context.Background(), "second", second.Alg); !errors.Is(err, ErrKeyNotFound) {
+		t.Fatalf("lookup during the miss cooldown = %v, want ErrKeyNotFound", err)
+	}
+
+	if requests.Load() != 2 {
+		t.Fatalf("request count during miss cooldown = %d, want 2", requests.Load())
+	}
+
+	provider.mu.Lock()
+	provider.nextMissRefresh = time.Now().Add(-time.Second)
+	provider.mu.Unlock()
+
 	if _, err := provider.Key(context.Background(), "second", jwt.SigningMethodEdDSA.Alg()); err != nil {
 		t.Fatal(err)
 	}
@@ -260,8 +272,19 @@ func TestRemoteProviderCoalescesFailedRefreshAttempt(t *testing.T) {
 		t.Fatal("a later call must retry a failed completed refresh")
 	}
 
-	if requests.Load() != 2 {
-		t.Fatalf("retry request count = %d, want 2", requests.Load())
+	if requests.Load() != 1 {
+		t.Fatalf("request count during backoff = %d, want 1", requests.Load())
+	}
+
+	provider.mu.Lock()
+	provider.retryAt = time.Now().Add(-time.Second)
+	provider.mu.Unlock()
+
+	retry := provider.snapshot("missing", time.Now())
+	err = provider.refreshIfUnchanged(context.Background(), retry.generation, retry.refreshVersion)
+
+	if err == nil || requests.Load() != 2 || provider.retryDelay != 2*initialRefreshBackoff {
+		t.Fatalf("completed retry: error = %v, requests = %d, backoff = %v", err, requests.Load(), provider.retryDelay)
 	}
 }
 
@@ -269,15 +292,16 @@ func TestRemoteProviderCoalescesHTTPClientTimeout(t *testing.T) {
 	t.Parallel()
 
 	var requests atomic.Int64
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+	transport := remoteRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		requests.Add(1)
 		<-request.Context().Done()
-	}))
-	defer server.Close()
+
+		return nil, request.Context().Err()
+	})
 
 	provider, err := NewRemoteProvider(RemoteConfig{
-		URL:        server.URL,
-		HTTPClient: &http.Client{Timeout: 25 * time.Millisecond},
+		URL:        "https://auth.example.test/.well-known/jwks.json",
+		HTTPClient: &http.Client{Transport: transport, Timeout: 25 * time.Millisecond},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -326,8 +350,8 @@ func TestRemoteProviderCoalescesHTTPClientTimeout(t *testing.T) {
 		t.Fatalf("later retry error = %v, want context.DeadlineExceeded", err)
 	}
 
-	if got := requests.Load(); got != 2 {
-		t.Fatalf("request count after a later retry = %d, want 2", got)
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("request count during timeout backoff = %d, want 1", got)
 	}
 }
 
@@ -383,8 +407,8 @@ func TestRemoteProviderStaleFallback(t *testing.T) {
 		t.Fatalf("expired stale cache error = %v, want status 503", err)
 	}
 
-	if requests.Load() != 3 {
-		t.Fatalf("request count = %d, want 3", requests.Load())
+	if requests.Load() != 2 {
+		t.Fatalf("request count = %d, want 2", requests.Load())
 	}
 }
 

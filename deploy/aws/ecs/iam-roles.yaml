@@ -1,0 +1,127 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Dedicated Orionis ECS task and execution roles for a public image.
+
+Parameters:
+  AppConfigApplication:
+    Type: String
+    AllowedPattern: '[a-z0-9]+'
+  AppConfigEnvironment:
+    Type: String
+    AllowedPattern: '[a-z0-9]+'
+  AppConfigProfile:
+    Type: String
+    AllowedPattern: '[a-z0-9]+'
+  LogGroupName:
+    Type: String
+    Default: /ecs/orionis-auth
+    AllowedPattern: '[A-Za-z0-9_./#-]+'
+  LogStreamPrefix:
+    Type: String
+    Default: orionis
+    AllowedPattern: '[A-Za-z0-9_.-]+'
+  SigningKeySecretArn:
+    Type: String
+    AllowedPattern: 'arn:aws[a-z0-9-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+'
+  PreviousSigningKeySecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|arn:aws[a-z0-9-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+)'
+  SigningKeyKmsArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|arn:aws[a-z0-9-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[a-zA-Z0-9-]+)'
+  PreviousSigningKeyKmsArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|arn:aws[a-z0-9-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[a-zA-Z0-9-]+)'
+
+Conditions:
+  HasPreviousSigningKey: !Not [!Equals [!Ref PreviousSigningKeySecretArn, '']]
+  HasSigningKeyKmsKey: !Not [!Equals [!Ref SigningKeyKmsArn, '']]
+  HasPreviousSigningKeyKmsKey: !And
+    - !Condition HasPreviousSigningKey
+    - !Not [!Equals [!Ref PreviousSigningKeyKmsArn, '']]
+
+Resources:
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+        - PolicyName: ReadOrionisAppConfig
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - appconfig:StartConfigurationSession
+                  - appconfig:GetLatestConfiguration
+                Resource: !Sub arn:${AWS::Partition}:appconfig:${AWS::Region}:${AWS::AccountId}:application/${AppConfigApplication}/environment/${AppConfigEnvironment}/configuration/${AppConfigProfile}
+
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+        - PolicyName: StartOrionisContainer
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${LogGroupName}:log-stream:${LogStreamPrefix}/*
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref SigningKeySecretArn
+                  - !If [HasPreviousSigningKey, !Ref PreviousSigningKeySecretArn, !Ref 'AWS::NoValue']
+              - !If
+                - HasSigningKeyKmsKey
+                - Effect: Allow
+                  Action: kms:Decrypt
+                  Resource: !Ref SigningKeyKmsArn
+                  Condition:
+                    StringEquals:
+                      kms:ViaService: !Sub secretsmanager.${AWS::Region}.${AWS::URLSuffix}
+                      kms:EncryptionContext:SecretARN: !Ref SigningKeySecretArn
+                - !Ref AWS::NoValue
+              - !If
+                - HasPreviousSigningKeyKmsKey
+                - Effect: Allow
+                  Action: kms:Decrypt
+                  Resource: !Ref PreviousSigningKeyKmsArn
+                  Condition:
+                    StringEquals:
+                      kms:ViaService: !Sub secretsmanager.${AWS::Region}.${AWS::URLSuffix}
+                      kms:EncryptionContext:SecretARN: !Ref PreviousSigningKeySecretArn
+                - !Ref AWS::NoValue
+
+Outputs:
+  TaskRoleArn:
+    Value: !GetAtt TaskRole.Arn
+  ExecutionRoleArn:
+    Value: !GetAtt ExecutionRole.Arn

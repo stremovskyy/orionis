@@ -5,7 +5,7 @@ Orionis publishes the same auth-server image to Docker Hub and GitHub Container 
 ## Docker Hub
 
 ```bash
-docker pull stremovskyy/orionis:0.7.0
+docker pull stremovskyy/orionis:0.7.1
 ```
 
 From the repository root, create a YAML config for a fresh installation. Keep
@@ -22,7 +22,7 @@ docker run --rm -d \
   -p 8080:8080 \
   -v "$PWD/config:/app/config:ro" \
   -v orionis-var:/app/var \
-  stremovskyy/orionis:0.7.0
+  stremovskyy/orionis:0.7.1
 ```
 
 ## GitHub Container Registry
@@ -30,14 +30,14 @@ docker run --rm -d \
 The GHCR image has the same default config selection:
 
 ```bash
-docker pull ghcr.io/stremovskyy/orionis:0.7.0
+docker pull ghcr.io/stremovskyy/orionis:0.7.1
 
 docker run --rm -d \
   --name orionis-auth \
   -p 8080:8080 \
   -v "$PWD/config:/app/config:ro" \
   -v orionis-var:/app/var \
-  ghcr.io/stremovskyy/orionis:0.7.0
+  ghcr.io/stremovskyy/orionis:0.7.1
 ```
 
 Without an explicit source, the image selects `/app/config/orionis.yaml`, then
@@ -50,13 +50,13 @@ pass `-config path/to/file` or `-config aws` explicitly.
 Pin a version in shared environments:
 
 ```bash
-ORIONIS_IMAGE_TAG=0.7.0 docker compose -f docker-compose.release.yml up -d
+ORIONIS_IMAGE_TAG=0.7.1 docker compose -f docker-compose.release.yml up -d
 ```
 
 ## AWS ECS Fargate
 
 Use `deploy/aws/ecs/` from the repository to deploy the public image on ECS Fargate.
-The task definition uses `stremovskyy/orionis:0.7.0`, starts with `-config aws`,
+The task definition uses `stremovskyy/orionis:0.7.1`, starts with `-config aws`,
 reads the hosted YAML configuration from AppConfig, and injects signing keys
 from Secrets Manager. Legacy JSON AppConfig content remains supported. It also
 provides `/healthz` and `/readyz` endpoints and sends logs to CloudWatch.

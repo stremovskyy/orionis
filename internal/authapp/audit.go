@@ -26,8 +26,8 @@ package authapp
 
 import (
 	"log/slog"
-	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -35,14 +35,16 @@ import (
 )
 
 type runtimeSecurity struct {
-	limiter      *fixedWindowRateLimiter
-	auditEnabled bool
+	limiter        *fixedWindowRateLimiter
+	trustedProxies []netip.Prefix
+	auditEnabled   bool
 }
 
 func newRuntimeSecurity(cfg resolvedConfig) *runtimeSecurity {
 	return &runtimeSecurity{
-		limiter:      newFixedWindowRateLimiter(time.Now),
-		auditEnabled: cfg.auditEnabled,
+		limiter:        newFixedWindowRateLimiter(time.Now),
+		trustedProxies: cfg.trustedProxies,
+		auditEnabled:   cfg.auditEnabled,
 	}
 }
 
@@ -82,7 +84,7 @@ func (s *runtimeSecurity) audit(endpoint string) gin.HandlerFunc {
 			"status", status,
 			"outcome", auditOutcome(status),
 			"duration_ms", time.Since(startedAt).Milliseconds(),
-			"remote_ip", remoteIPFromRequest(c.Request),
+			"remote_ip", s.clientIP(c.Request),
 		}
 
 		if endpoint == "token" {
@@ -126,13 +128,4 @@ func safeAuditClientID(r *http.Request) string {
 	}
 
 	return ""
-}
-
-func remoteIPFromRequest(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
-		return host
-	}
-
-	return strings.TrimSpace(r.RemoteAddr)
 }

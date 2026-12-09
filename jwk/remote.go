@@ -37,10 +37,13 @@ import (
 )
 
 const (
-	defaultRemoteHTTPTimeout = 10 * time.Second
-	defaultRefreshInterval   = 10 * time.Minute
-	defaultMaxStale          = time.Hour
-	maxJWKSResponseBody      = 1 << 20
+	defaultRemoteHTTPTimeout  = 10 * time.Second
+	defaultRefreshInterval    = 10 * time.Minute
+	defaultMaxStale           = time.Hour
+	unknownKeyRefreshCooldown = 5 * time.Second
+	initialRefreshBackoff     = time.Second
+	maxRefreshBackoff         = 30 * time.Second
+	maxJWKSResponseBody       = 1 << 20
 )
 
 var errUninitializedRemoteProvider = errors.New("orionis jwk: uninitialized remote provider")
@@ -143,6 +146,9 @@ type RemoteProvider struct {
 	refreshVersion              uint64
 	lastRefreshErr              error
 	lastRefreshCanceledByCaller bool
+	nextMissRefresh             time.Time
+	retryAt                     time.Time
+	retryDelay                  time.Duration
 }
 
 type remoteSnapshot struct {
@@ -235,23 +241,51 @@ func (p *RemoteProvider) refreshIfUnchanged(
 
 	defer p.unlockRefresh()
 
-	p.mu.RLock()
+	now := time.Now()
+
+	p.mu.Lock()
 	currentGeneration := p.generation
 	currentRefreshVersion := p.refreshVersion
 	lastRefreshErr := p.lastRefreshErr
 	lastRefreshCanceledByCaller := p.lastRefreshCanceledByCaller
-	p.mu.RUnlock()
+	retryAt := p.retryAt
 
 	if currentGeneration != generation {
+		p.mu.Unlock()
+
 		return nil
 	}
 
-	if currentRefreshVersion != refreshVersion {
-		if lastRefreshCanceledByCaller && ctx.Err() == nil {
-			return p.refreshLocked(ctx)
-		}
+	if lastRefreshErr != nil && !lastRefreshCanceledByCaller &&
+		(currentRefreshVersion != refreshVersion || now.Before(retryAt)) {
+		p.mu.Unlock()
 
 		return lastRefreshErr
+	}
+
+	if now.Before(p.expiresAt) {
+		if now.Before(p.nextMissRefresh) {
+			p.mu.Unlock()
+
+			return nil
+		}
+
+		p.nextMissRefresh = now.Add(unknownKeyRefreshCooldown)
+	}
+
+	p.mu.Unlock()
+
+	// A live caller can recover from a canceled leader without inheriting
+	// that caller's cancellation. Bound retries even when callers cancel.
+	if wait := time.Until(retryAt); wait > 0 {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 
 	return p.refreshLocked(ctx)
@@ -279,6 +313,10 @@ func (p *RemoteProvider) unlockRefresh() {
 }
 
 func (p *RemoteProvider) refreshLocked(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	decoded, err := p.fetch(ctx)
 	now := time.Now()
 	canceledByCaller := err != nil && ctx.Err() != nil && errors.Is(err, ctx.Err())
@@ -293,6 +331,11 @@ func (p *RemoteProvider) refreshLocked(ctx context.Context) error {
 		p.fetchedAt = now
 		p.expiresAt = now.Add(p.refreshInterval)
 		p.generation++
+		p.retryAt = time.Time{}
+		p.retryDelay = 0
+	} else {
+		p.retryDelay = min(maxRefreshBackoff, max(initialRefreshBackoff, 2*p.retryDelay))
+		p.retryAt = now.Add(p.retryDelay)
 	}
 
 	p.mu.Unlock()

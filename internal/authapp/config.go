@@ -36,17 +36,18 @@ import (
 )
 
 type Config struct {
-	Listen         string           `json:"listen"`
-	LogLevel       string           `json:"log_level"`
-	Issuer         string           `json:"issuer"`
-	BasePath       string           `json:"base_path,omitempty"`
-	AccessTokenTTL string           `json:"access_token_ttl"`
-	ActiveKID      string           `json:"active_kid,omitempty"`
-	Key            KeyConfig        `json:"key"`
-	Keys           []KeyConfig      `json:"keys,omitempty"`
-	RateLimits     RateLimitsConfig `json:"rate_limits,omitempty"`
-	AuditLogs      AuditLogConfig   `json:"audit_logs,omitempty"`
-	Clients        []server.Client  `json:"clients"`
+	Listen            string           `json:"listen"`
+	LogLevel          string           `json:"log_level"`
+	Issuer            string           `json:"issuer"`
+	BasePath          string           `json:"base_path,omitempty"`
+	AccessTokenTTL    string           `json:"access_token_ttl"`
+	ActiveKID         string           `json:"active_kid,omitempty"`
+	Key               KeyConfig        `json:"key"`
+	Keys              []KeyConfig      `json:"keys,omitempty"`
+	RateLimits        RateLimitsConfig `json:"rate_limits,omitempty"`
+	TrustedProxyCIDRs []string         `json:"trusted_proxy_cidrs,omitempty"`
+	AuditLogs         AuditLogConfig   `json:"audit_logs,omitempty"`
+	Clients           []server.Client  `json:"clients"`
 
 	legacyKeySet bool
 	keysSet      bool
@@ -79,17 +80,18 @@ type AuditLogConfig struct {
 // wireConfig preserves presence for signing-mode and rate-limit fields whose
 // omitted values have compatibility defaults.
 type wireConfig struct {
-	Listen         string          `json:"listen"`
-	LogLevel       string          `json:"log_level"`
-	Issuer         string          `json:"issuer"`
-	BasePath       string          `json:"base_path,omitempty"`
-	AccessTokenTTL string          `json:"access_token_ttl"`
-	ActiveKID      string          `json:"active_kid,omitempty"`
-	Key            *KeyConfig      `json:"key"`
-	Keys           *[]KeyConfig    `json:"keys,omitempty"`
-	RateLimits     wireRateLimits  `json:"rate_limits,omitempty"`
-	AuditLogs      AuditLogConfig  `json:"audit_logs,omitempty"`
-	Clients        []server.Client `json:"clients"`
+	Listen            string          `json:"listen"`
+	LogLevel          string          `json:"log_level"`
+	Issuer            string          `json:"issuer"`
+	BasePath          string          `json:"base_path,omitempty"`
+	AccessTokenTTL    string          `json:"access_token_ttl"`
+	ActiveKID         string          `json:"active_kid,omitempty"`
+	Key               *KeyConfig      `json:"key"`
+	Keys              *[]KeyConfig    `json:"keys,omitempty"`
+	RateLimits        wireRateLimits  `json:"rate_limits,omitempty"`
+	TrustedProxyCIDRs []string        `json:"trusted_proxy_cidrs,omitempty"`
+	AuditLogs         AuditLogConfig  `json:"audit_logs,omitempty"`
+	Clients           []server.Client `json:"clients"`
 }
 
 type wireRateLimits struct {
@@ -128,17 +130,18 @@ func (w wireEndpointRateLimit) runtimeConfig() EndpointRateLimitConfig {
 
 func (w wireConfig) runtimeConfig() Config {
 	cfg := Config{
-		Listen:         w.Listen,
-		LogLevel:       w.LogLevel,
-		Issuer:         w.Issuer,
-		BasePath:       w.BasePath,
-		AccessTokenTTL: w.AccessTokenTTL,
-		ActiveKID:      w.ActiveKID,
-		RateLimits:     w.RateLimits.runtimeConfig(),
-		AuditLogs:      w.AuditLogs,
-		Clients:        w.Clients,
-		legacyKeySet:   w.Key != nil,
-		keysSet:        w.Keys != nil,
+		Listen:            w.Listen,
+		LogLevel:          w.LogLevel,
+		Issuer:            w.Issuer,
+		BasePath:          w.BasePath,
+		AccessTokenTTL:    w.AccessTokenTTL,
+		ActiveKID:         w.ActiveKID,
+		RateLimits:        w.RateLimits.runtimeConfig(),
+		TrustedProxyCIDRs: append([]string(nil), w.TrustedProxyCIDRs...),
+		AuditLogs:         w.AuditLogs,
+		Clients:           w.Clients,
+		legacyKeySet:      w.Key != nil,
+		keysSet:           w.Keys != nil,
 	}
 
 	if w.Key != nil {

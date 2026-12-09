@@ -85,7 +85,7 @@
           working, and deploy to ECS with configuration and signing keys in
           their proper places.
         </p>
-        <span class="tag">Orionis 0.7.0</span>
+        <span class="tag">Orionis 0.7.1</span>
       </div>
       <div class="doc-layout container">
         <aside class="toc">
@@ -115,9 +115,9 @@
               <div class="code-toolbar">
                 <span>Shell · choose either registry</span>
               </div>
-              <pre><code class="language-sh">docker pull stremovskyy/orionis:0.7.0
+              <pre><code class="language-sh">docker pull stremovskyy/orionis:0.7.1
 # Equivalent mirror:
-docker pull ghcr.io/stremovskyy/orionis:0.7.0</code></pre>
+docker pull ghcr.io/stremovskyy/orionis:0.7.1</code></pre>
             </div>
             <p>
               From the <a href="index.html#quick-start">repository root</a>,
@@ -146,7 +146,7 @@ fi</code></pre>
   -p 8080:8080 \
   -v &quot;$PWD/config:/app/config:ro&quot; \
   -v orionis-var:/app/var \
-  stremovskyy/orionis:0.7.0</code></pre>
+  stremovskyy/orionis:0.7.1</code></pre>
             </div>
             <h3>Or use Compose.</h3>
             <p>
@@ -157,7 +157,7 @@ fi</code></pre>
               <div class="code-toolbar">
                 <span>Shell · release Compose</span>
               </div>
-              <pre><code class="language-sh">ORIONIS_IMAGE_TAG=0.7.0 docker compose -f docker-compose.release.yml up -d</code></pre>
+              <pre><code class="language-sh">ORIONIS_IMAGE_TAG=0.7.1 docker compose -f docker-compose.release.yml up -d</code></pre>
             </div>
             <p>
               To run the full source-built demo stack, including billing and
@@ -495,8 +495,8 @@ curl -fsS http://localhost:8080/.well-known/jwks.json</code></pre>
         <a href="https://github.com/stremovskyy/orionis">GitHub ↗</a
         ><a href="https://pkg.go.dev/github.com/stremovskyy/orionis"
           >Go Reference ↗</a
-        ><a href="https://github.com/stremovskyy/orionis/releases/tag/v0.7.0"
-          >Release 0.7.0 ↗</a
+        ><a href="https://github.com/stremovskyy/orionis/releases/tag/v0.7.1"
+          >Release 0.7.1 ↗</a
         >
       </nav>
     </footer>

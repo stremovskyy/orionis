@@ -26,6 +26,7 @@
 ## Runtime hardening
 
 - Keep built-in rate limiting and audit logging enabled around `/oauth/token` and `/readyz`.
+- Set `trusted_proxy_cidrs` to the dedicated proxy networks or host CIDRs (`/32` for IPv4 and `/128` for IPv6) and restrict backend ingress to those proxies. Use a proxy that appends the observed peer address to `X-Forwarded-For`.
 - Run behind TLS in shared environments.
 - Keep `log_level` at `info`, `warn`, or `error` outside local debugging.
 - Avoid logging tokens, plaintext client secrets, authorization headers, request bodies, or private key paths.

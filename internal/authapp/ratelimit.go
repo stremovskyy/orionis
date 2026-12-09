@@ -38,7 +38,7 @@ const maxLimiterSweepInterval = time.Minute
 
 func (s *runtimeSecurity) rateLimit(endpoint string, limit effectiveRateLimit) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		remoteIP := remoteIPFromRequest(c.Request)
+		remoteIP := s.clientIP(c.Request)
 		ok, retryAfter := s.limiter.allow(endpoint+"|"+remoteIP, limit.limit, limit.window)
 
 		if ok {

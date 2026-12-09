@@ -5,13 +5,13 @@ This directory contains templates for running the published Orionis auth-server 
 The default image is Docker Hub:
 
 ```text
-stremovskyy/orionis:0.7.0
+stremovskyy/orionis:0.7.1
 ```
 
 You can replace it with the equivalent GHCR image:
 
 ```text
-ghcr.io/stremovskyy/orionis:0.7.0
+ghcr.io/stremovskyy/orionis:0.7.1
 ```
 
 ## Runtime model
@@ -102,20 +102,43 @@ Neither format changes the ECS task's `-config aws` source.
 
 ## IAM permissions
 
-The **task execution role** needs CloudWatch Logs permissions and
-`secretsmanager:GetSecretValue` on the signing-key secrets for ECS injection.
-The **task role**, used by Confucius inside the container, needs:
+Use [iam-roles.yaml](iam-roles.yaml) to create dedicated Orionis roles in a
+CloudFormation stack with `CAPABILITY_IAM`. Pass the AppConfig application,
+environment and profile IDs, the dedicated log group and stream prefix, and the
+full signing-secret ARN. Create the log group before launching the task.
 
-```json
-{
-  "Effect": "Allow",
-  "Action": ["appconfig:StartConfigurationSession", "appconfig:GetLatestConfiguration"],
-  "Resource": "arn:aws:appconfig:<REGION>:<ACCOUNT>:application/<APP>/environment/<ENV>/configuration/<PROFILE>"
-}
-```
+- `TaskRoleArn` is for the application container. It can start an AppConfig data
+  session and read the configured profile within the specified environment.
+- `ExecutionRoleArn` is for the ECS agent. It can write the scoped log streams
+  and read the exact Secrets Manager ARNs injected at startup. The template
+  supports the public container image used here. For a customer-managed KMS key,
+  supply its key ARN and ensure that its key policy permits the execution role.
+- During rotation, set the optional previous key ARN and its KMS key ARN when
+  applicable. Remove the optional access after removing the old ECS secret
+  mapping. Do not alter the shared role when migrating an existing ECS service.
 
-Keep these runtime permissions on the task role even when it differs from the
-execution role. No config secret is injected into the new task.
+Use the stack outputs for `ORIONIS_TASK_ROLE_ARN` and
+`ORIONIS_EXECUTION_ROLE_ARN` in the task-definition template. Keep the CloudWatch
+group and stream prefix in the task definition consistent with the IAM stack.
+For an existing task definition, confirm the log group exists and remove
+`awslogs-create-group` from its log options before switching execution roles.
+
+## Rate limits behind the ALB
+
+Set `trusted_proxy_cidrs` in Orionis AppConfig to the ALB's dedicated subnet
+CIDRs. Allow ingress to the task port from the ALB security group only. Use
+the ALB's append mode for `X-Forwarded-For`. Orionis trusts the header only
+from configured proxy peers and walks the chain from the right until the first
+untrusted address. With an empty list it uses the socket peer for limiting
+and logging.
+
+Add [token-waf-rule.yaml](token-waf-rule.yaml) to the regional web ACL at the
+public ALB. Set the exact auth host (with dots escaped in the regex), token
+path including `base_path`, and an unused rule priority. Start in count mode
+and compare the rate with traffic from real service egress IPs before changing
+the action to `Block`. This rule aggregates by the source IP at the ALB.
+Keep request sampling disabled for the token route and redact the
+`Authorization` header if you enable web ACL logging.
 
 ## Render and register the task definition
 

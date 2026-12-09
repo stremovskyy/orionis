@@ -27,9 +27,13 @@ package client
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/stremovskyy/orionis"
 )
+
+var errRedirectOrigin = errors.New("orionis client: authenticated redirect must stay on the same origin")
 
 type Transport struct {
 	Base     http.RoundTripper
@@ -43,8 +47,13 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, errors.New("orionis transport: provider is nil")
 	}
 
-	if req == nil {
-		return nil, errors.New("orionis transport: request is nil")
+	if req == nil || req.URL == nil {
+		return nil, errors.New("orionis transport: request and URL are required")
+	}
+
+	if previous := req.Response; previous != nil &&
+		(previous.Request == nil || !sameOrigin(previous.Request.URL, req.URL)) {
+		return nil, errRedirectOrigin
 	}
 
 	base := t.Base
@@ -58,7 +67,33 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 
-	return base.RoundTrip(cloned)
+	response, err := base.RoundTrip(cloned)
+	if response != nil {
+		// The next redirect uses this URL to check the origin. Keep the
+		// injected Authorization header out of the caller's response.
+		response.Request = req
+	}
+
+	return response, err
+}
+
+func sameOrigin(from, to *url.URL) bool {
+	return from != nil && to != nil && from.Opaque == "" && to.Opaque == "" &&
+		(from.Scheme == "http" || from.Scheme == "https") && from.Scheme == to.Scheme &&
+		from.Hostname() != "" && strings.EqualFold(from.Hostname(), to.Hostname()) &&
+		originPort(from) == originPort(to)
+}
+
+func originPort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+
+	if u.Scheme == "https" {
+		return "443"
+	}
+
+	return "80"
 }
 
 func NewHTTPClient(base *http.Client, provider *Provider, audience string, scopes []string) *http.Client {

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,95 @@ import (
 	"testing"
 	"time"
 )
+
+func TestTransportChecksRedirectOriginBeforeSending(t *testing.T) {
+	t.Parallel()
+
+	provider := New().TokenURL("https://issuer.example.test/token").Must()
+	destination := "https://api.example.test/invoices"
+
+	for _, origin := range []string{
+		"https://other.example.test/invoices",
+		"https://api.example.test:8443/invoices",
+		"http://api.example.test/invoices",
+	} {
+		t.Run(origin, func(t *testing.T) {
+			t.Parallel()
+
+			from := httptest.NewRequest(http.MethodGet, origin, nil)
+			req := httptest.NewRequest(http.MethodGet, destination, nil)
+			req.Response = &http.Response{Request: from}
+			transport := provider.Transport(roundTripFunc(func(*http.Request) (*http.Response, error) {
+				t.Fatal("redirect reached the base transport")
+
+				return nil, nil
+			}))
+
+			if _, err := transport.RoundTrip(req); !errors.Is(err, errRedirectOrigin) {
+				t.Fatalf("RoundTrip error = %v, want origin rejection", err)
+			}
+		})
+	}
+}
+
+func TestAuthenticatedClientFollowsSameOriginRedirect(t *testing.T) {
+	t.Parallel()
+
+	auth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeTokenResponse(w, "test-token", 900)
+	}))
+	defer auth.Close()
+
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+
+			return
+		}
+
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, "/next", http.StatusTemporaryRedirect)
+
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer app.Close()
+
+	provider := New().TokenURL(auth.URL).As("client", "secret").For("api").Must()
+	res, err := provider.HTTPClient(nil).Get(app.URL + "/start")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusNoContent || res.Request.URL.Path != "/next" {
+		t.Fatalf("unexpected response: %d %s", res.StatusCode, res.Request.URL.Path)
+	}
+
+	if res.Request.Header.Get("Authorization") != "" {
+		t.Fatal("SDK attached its token to the returned response request")
+	}
+}
+
+func TestTokenRedirectPolicyPreservesClientPolicyWithinOrigin(t *testing.T) {
+	t.Parallel()
+
+	original := httptest.NewRequest(http.MethodPost, "https://issuer.example.test/token", nil)
+	same := httptest.NewRequest(http.MethodPost, "https://ISSUER.example.test:443/v2/token", nil)
+	different := httptest.NewRequest(http.MethodPost, "https://another.example.test/v2/token", nil)
+	policy := sameOriginRedirect(func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse })
+
+	if err := policy(same, []*http.Request{original}); !errors.Is(err, http.ErrUseLastResponse) {
+		t.Fatalf("same origin redirect error = %v, want client policy", err)
+	}
+
+	if err := policy(different, []*http.Request{original}); !errors.Is(err, errRedirectOrigin) {
+		t.Fatalf("cross-origin redirect error = %v, want origin rejection", err)
+	}
+}
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
